@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Radio Suara Anda</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="player-card">
+        <span class="live-badge" id="live-badge">LIVE</span>
+
+        <img src="https://source.unsplash.com/random/400x400/?abstract" alt="Album Art" class="album-art" id="album-art">
+
+        <h1 id="song-title">Memuat...</h1>
+        <p id="song-artist">Radio Anda</p>
+        
+        <audio id="audio-player"></audio>
+
+        <div class="controls">
+            <button id="play-pause-btn" title="Play/Pause">
+                <svg id="play-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
+                <svg id="pause-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="display: none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path></svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // PENGATURAN PENTING
+        const ngrokIcecastUrl = "https://secondly-relieved-pipefish.ngrok-free.app";
+        
+        const audioElement = document.getElementById('audio-player');
+        const playPauseBtn = document.getElementById('play-pause-btn');
+        const playIcon = document.getElementById('play-icon');
+        const pauseIcon = document.getElementById('pause-icon');
+        const songTitleEl = document.getElementById('song-title');
+        const songArtistEl = document.getElementById('song-artist');
+        const liveBadge = document.getElementById('live-badge');
+
+        let radioMode = 'LIVE';
+        let autoDjPlaylist = [];
+        let currentTrackIndex = 0;
+
+        async function fetchLiveMetadata() {
+            if (radioMode !== 'LIVE') return;
+            const statusUrl = `${ngrokIcecastUrl}/status-json.xsl?_=${new Date().getTime()}`;
+            try {
+                const response = await fetch(statusUrl);
+                const data = await response.json();
+                const source = data.icestats.source;
+                if (source) {
+                    songTitleEl.textContent = source.title || "Lagu Tanpa Judul";
+                    songArtistEl.textContent = source.server_name || "Siaran Langsung";
+                } else {
+                    throw new Error("Stream is offline");
+                }
+            } catch (error) {
+                songTitleEl.textContent = "Siaran LIVE Offline";
+                songArtistEl.textContent = "Mengalihkan ke Auto DJ jika tersedia...";
+            }
+        }
+        
+        function playAutoDjTrack() {
+            if (autoDjPlaylist.length === 0) {
+                songTitleEl.textContent = "Radio Offline";
+                songArtistEl.textContent = "Tidak ada siaran atau lagu Auto DJ.";
+                return;
+            }
+            const track = autoDjPlaylist[currentTrackIndex];
+            songTitleEl.textContent = track.title;
+            songArtistEl.textContent = track.artist;
+            audioElement.src = track.url;
+            audioElement.play();
+        }
+
+        audioElement.addEventListener('ended', () => {
+            if (radioMode === 'AUTO_DJ') {
+                currentTrackIndex = (currentTrackIndex + 1) % autoDjPlaylist.length;
+                playAutoDjTrack();
+            }
+        });
+
+        playPauseBtn.addEventListener('click', () => {
+            if (audioElement.paused) {
+                audioElement.play();
+                playIcon.style.display = 'none';
+                pauseIcon.style.display = 'block';
+            } else {
+                audioElement.pause();
+                playIcon.style.display = 'block';
+                pauseIcon.style.display = 'none';
+            }
+        });
+        
+        async function initializePlayer() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                radioMode = data.mode;
+
+                if (radioMode === 'LIVE') {
+                    liveBadge.style.display = 'block';
+                    songArtistEl.textContent = "Siaran Langsung";
+                    audioElement.src = `${ngrokIcecastUrl}/stream`;
+                    fetchLiveMetadata();
+                    setInterval(fetchLiveMetadata, 7000);
+                } else { // AUTO_DJ
+                    liveBadge.style.display = 'none';
+                    songArtistEl.textContent = "Auto DJ";
+                    autoDjPlaylist = data.playlist;
+                    if (autoDjPlaylist && autoDjPlaylist.length > 0) {
+                        playAutoDjTrack();
+                    } else {
+                        songTitleEl.textContent = "Radio Offline";
+                        songArtistEl.textContent = "Playlist Auto DJ kosong.";
+                    }
+                }
+            } catch (error) {
+                console.error("Gagal memuat status radio:", error);
+                songTitleEl.textContent = "Gagal Terhubung";
+                songArtistEl.textContent = "Server tidak merespon.";
+            }
+        }
+        
+        initializePlayer();
+    </script>
+</body>
+</html>

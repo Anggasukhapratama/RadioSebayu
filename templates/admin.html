@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dasbor</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <a class="navbar-brand" href="#">Dasbor Admin Radio</a>
+        <a href="{{ url_for('logout') }}" class="btn btn-outline-light">Logout</a>
+    </nav>
+
+    <div class="container mt-4">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- KONTROL MODE SIARAN -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h3>Kontrol Mode Siaran</h3>
+            </div>
+            <div class="card-body">
+                <p>Status Saat Ini: 
+                    <strong class="
+                        {% if settings.mode == 'LIVE' %} text-danger {% else %} text-primary {% endif %}
+                    ">
+                        {{ settings.mode.replace('_', ' ') }}
+                    </strong>
+                </p>
+                <p>Ganti mode untuk mengubah apa yang didengar oleh pendengar.</p>
+                <form action="{{ url_for('switch_mode') }}" method="POST">
+                    <div class="form-group">
+                        <select name="mode" class="form-control">
+                            <option value="LIVE" {% if settings.mode == 'LIVE' %}selected{% endif %}>LIVE (Ambil dari Icecast)</option>
+                            <option value="AUTO_DJ" {% if settings.mode == 'AUTO_DJ' %}selected{% endif %}>AUTO DJ (Putar playlist di bawah)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-warning">Ganti Mode</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- MANAJEMEN PLAYLIST AUTO DJ -->
+        <div class="card">
+            <div class="card-header">
+                <h3>Manajemen Playlist Auto DJ</h3>
+            </div>
+            <div class="card-body">
+                <h4>Tambah Lagu Baru</h4>
+                <form action="{{ url_for('add_song') }}" method="POST" class="mb-4">
+                    <div class="form-row">
+                        <div class="col"><input type="text" name="title" class="form-control" placeholder="Judul Lagu" required></div>
+                        <div class="col"><input type="text" name="artist" class="form-control" placeholder="Artis" required></div>
+                        <div class="col-5"><input type="url" name="url" class="form-control" placeholder="URL ke file .mp3" required></div>
+                        <div class="col-auto"><button type="submit" class="btn btn-success">Tambah</button></div>
+                    </div>
+                </form>
+
+                <h4>Daftar Lagu</h4>
+                <table class="table table-striped">
+                    <thead>
+                        <tr><th>Judul</th><th>Artis</th><th>URL</th><th>Aksi</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for song in playlist %}
+                        <tr>
+                            <td>{{ song.title }}</td>
+                            <td>{{ song.artist }}</td>
+                            <td><a href="{{ song.url }}" target="_blank">Link</a></td>
+                            <td>
+                                <form action="{{ url_for('delete_song', song_id=song._id) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus lagu ini?');">
+                                    <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center">Playlist Auto DJ masih kosong.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
